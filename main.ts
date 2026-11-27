@@ -20,7 +20,7 @@ for (const id of readdirSync(I).sort()) {
   if (!image.ok) throw new Error(`${id}/image.png: ${image.why}`);
 
   const a = analyse(image.rgba);
-  const useBrute = (!a.opaque && a.colours === null) || (a.grey && (a.colours === null || a.colours.length > 200));
+  const useBrute = a.grey && (a.colours === null || a.colours.length > 200);
   const winner = screen(image.rgba, image.width, image.height, { brute: useBrute });
 
   let finalZlib: Uint8Array;
@@ -28,7 +28,7 @@ for (const id of readdirSync(I).sort()) {
     const tmp = join(tmpdir(), `zopfli-${id}-${Date.now()}.raw`);
     writeFileSync(tmp, winner.data);
     try {
-      finalZlib = new Uint8Array(execFileSync(ZOPFLI, ['--zlib', '-c', '--i5', tmp], { maxBuffer: 16 * 1024 * 1024 }));
+      finalZlib = new Uint8Array(execFileSync(ZOPFLI, ['--zlib', '-c', '--i4', tmp], { maxBuffer: 16 * 1024 * 1024 }));
     } finally {
       try { unlinkSync(tmp); } catch {}
     }

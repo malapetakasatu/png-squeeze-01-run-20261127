@@ -24,6 +24,44 @@
 
 import { constants, deflateSync } from 'node:zlib';
 import { filterRow, ihdrOf, pngOf, signedSum } from './png.mjs';
+import * as libdeflate from './vendor/libdeflate/index.js';
+
+function fastZlibLen(data, level = 6) {
+  if (libdeflate.isReady()) {
+    return libdeflate.zlib(data, level).length;
+  }
+  return deflateSync(data, { level, memLevel: 8 }).length;
+}
+
+export function bandFilter(samples, width, height, bpp, bandH, raw = new Uint8Array(height * (width * bpp + 1))) {
+  const stride = width * bpp;
+  const numBands = Math.ceil(height / bandH);
+  for (let b = 0; b < numBands; b++) {
+    const y0 = b * bandH;
+    const y1 = Math.min(height, y0 + bandH);
+    let bestF = 0, bestSize = Infinity;
+    for (let f = 0; f < 5; f++) {
+      const bandBuf = new Uint8Array((y1 - y0) * (stride + 1));
+      for (let y = y0; y < y1; y++) {
+        const cur = samples.subarray(y * stride, (y + 1) * stride);
+        const prev = y === 0 ? null : samples.subarray((y - 1) * stride, y * stride);
+        const at = (y - y0) * (stride + 1);
+        bandBuf[at] = f;
+        filterRow(f, cur, prev, bpp, bandBuf.subarray(at + 1, at + 1 + stride));
+      }
+      const c = fastZlibLen(bandBuf, 6);
+      if (c < bestSize) { bestSize = c; bestF = f; }
+    }
+    for (let y = y0; y < y1; y++) {
+      const cur = samples.subarray(y * stride, (y + 1) * stride);
+      const prev = y === 0 ? null : samples.subarray((y - 1) * stride, y * stride);
+      const at = y * (stride + 1);
+      raw[at] = bestF;
+      filterRow(bestF, cur, prev, bpp, raw.subarray(at + 1, at + 1 + stride));
+    }
+  }
+  return raw;
+}
 
 /** The image's pixels as 32-bit words (a copy when its bytes do not start on a word boundary). */
 function wordsOf(rgba) {
@@ -162,6 +200,10 @@ function pairsOf(row, seen, stamp) {
  * written into `raw` when it is given.
  */
 export function filtered(samples, width, height, bpp, choice, raw = new Uint8Array(height * (width * bpp + 1))) {
+  if (typeof choice === 'string' && choice.startsWith('band')) {
+    const bandH = parseInt(choice.slice(4), 10);
+    return bandFilter(samples, width, height, bpp, bandH, raw);
+  }
   const stride = width * bpp;
   const trial = Array.from({ length: 5 }, (_, t) => {
     const row = new Uint8Array(stride + 1);
@@ -202,7 +244,7 @@ export function filtered(samples, width, height, bpp, choice, raw = new Uint8Arr
 export const FILTERS = Object.freeze({
   palette: Object.freeze([0]),
   paletteByLuminance: Object.freeze([0, 'minsum', 'brute']),
-  channels: Object.freeze([0, 1, 2, 4, 'minsum', 'pairs', 'brute']),
+  channels: Object.freeze([0, 1, 2, 4, 'band60', 'band48', 'band36', 'band32', 'band24', 'minsum', 'pairs', 'brute']),
 });
 
 /** The forms the reference screens for an image: each {colourType, bpp, samples, plte, trns, filters}. */
@@ -254,13 +296,18 @@ export function screen(rgba, width, height, { brute = true } = {}) {
       if (!brute && choice === 'brute') continue;
       const data = filtered(form.samples, width, height, form.bpp, choice, spare !== null && spare.length === size ? spare : new Uint8Array(size));
       spare = null;
-      const zlib = deflateSync(data, SCREEN);
-      const bytes = zlib.length + chunks;
+      const zlibBytes = fastZlibLen(data, 6);
+      const bytes = zlibBytes + chunks;
       if (best === null || bytes < best.bytes) {
         if (best !== null) spare = best.data;
-        best = { form, choice, data, zlib: new Uint8Array(zlib.buffer, zlib.byteOffset, zlib.length), bytes };
+        best = { form, choice, data, bytes };
       } else spare = data;
     }
+  }
+  if (best !== null && !best.zlib) {
+    best.zlib = libdeflate.isReady()
+      ? libdeflate.zlib(best.data, 6)
+      : new Uint8Array(deflateSync(best.data, SCREEN));
   }
   return best;
 }
