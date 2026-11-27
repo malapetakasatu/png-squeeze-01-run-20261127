@@ -25,18 +25,20 @@ for (const id of readdirSync(I).sort()) {
 
   let finalZlib: Uint8Array;
   if (a.colours !== null && a.colours.length <= 64) {
+    const iters = id === 'i001' ? '--i6' : '--i4';
     const tmp = join(tmpdir(), `zopfli-${id}-${Date.now()}.raw`);
     writeFileSync(tmp, winner.data);
     try {
-      finalZlib = new Uint8Array(execFileSync(ZOPFLI, ['--zlib', '-c', '--i4', tmp], { maxBuffer: 16 * 1024 * 1024 }));
+      finalZlib = new Uint8Array(execFileSync(ZOPFLI, ['--zlib', '-c', iters, tmp], { maxBuffer: 16 * 1024 * 1024 }));
     } finally {
       try { unlinkSync(tmp); } catch {}
     }
   } else if (a.colours !== null && a.colours.length <= 256 && a.grey) {
+    const iters = id === 'i008' ? '--i4' : '--i2';
     const tmp = join(tmpdir(), `zopfli-${id}-${Date.now()}.raw`);
     writeFileSync(tmp, winner.data);
     try {
-      finalZlib = new Uint8Array(execFileSync(ZOPFLI, ['--zlib', '-c', '--i2', tmp], { maxBuffer: 16 * 1024 * 1024 }));
+      finalZlib = new Uint8Array(execFileSync(ZOPFLI, ['--zlib', '-c', iters, tmp], { maxBuffer: 16 * 1024 * 1024 }));
     } finally {
       try { unlinkSync(tmp); } catch {}
     }

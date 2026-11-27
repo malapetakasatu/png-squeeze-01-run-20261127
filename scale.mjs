@@ -244,7 +244,7 @@ export function filtered(samples, width, height, bpp, choice, raw = new Uint8Arr
 export const FILTERS = Object.freeze({
   palette: Object.freeze([0]),
   paletteByLuminance: Object.freeze([0, 'minsum', 'brute']),
-  channels: Object.freeze([0, 1, 2, 4, 'band60', 'band48', 'band36', 'band32', 'band24', 'minsum', 'pairs', 'brute']),
+  channels: Object.freeze([0, 1, 2, 4, 'band60', 'band50', 'band48', 'band36', 'band32', 'band24', 'band20', 'minsum', 'pairs', 'brute']),
 });
 
 /** The forms the reference screens for an image: each {colourType, bpp, samples, plte, trns, filters}. */
@@ -287,7 +287,6 @@ const chunkBytes = (form) => (form.plte === null ? 0 : 12 + form.plte.length) + 
  */
 export function screen(rgba, width, height, { brute = true } = {}) {
   let best = null;
-  // The buffer the next choice is filtered into: a loser's, written again by a later choice of its size.
   let spare = null;
   for (const form of formsOf(rgba)) {
     const size = height * (width * form.bpp + 1);
@@ -303,11 +302,6 @@ export function screen(rgba, width, height, { brute = true } = {}) {
         best = { form, choice, data, bytes };
       } else spare = data;
     }
-  }
-  if (best !== null && !best.zlib) {
-    best.zlib = libdeflate.isReady()
-      ? libdeflate.zlib(best.data, 6)
-      : new Uint8Array(deflateSync(best.data, SCREEN));
   }
   return best;
 }
