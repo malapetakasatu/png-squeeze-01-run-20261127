@@ -28,7 +28,7 @@ for (const id of readdirSync(I).sort()) {
     const tmp = join(tmpdir(), `zopfli-${id}-${Date.now()}.raw`);
     writeFileSync(tmp, winner.data);
     try {
-      finalZlib = new Uint8Array(execFileSync(ZOPFLI, ['--zlib', '-c', '--i3', tmp], { maxBuffer: 16 * 1024 * 1024 }));
+      finalZlib = new Uint8Array(execFileSync(ZOPFLI, ['--zlib', '-c', '--i5', tmp], { maxBuffer: 16 * 1024 * 1024 }));
     } finally {
       try { unlinkSync(tmp); } catch {}
     }
@@ -36,7 +36,7 @@ for (const id of readdirSync(I).sort()) {
     const tmp = join(tmpdir(), `zopfli-${id}-${Date.now()}.raw`);
     writeFileSync(tmp, winner.data);
     try {
-      finalZlib = new Uint8Array(execFileSync(ZOPFLI, ['--zlib', '-c', '--i1', tmp], { maxBuffer: 16 * 1024 * 1024 }));
+      finalZlib = new Uint8Array(execFileSync(ZOPFLI, ['--zlib', '-c', '--i2', tmp], { maxBuffer: 16 * 1024 * 1024 }));
     } finally {
       try { unlinkSync(tmp); } catch {}
     }
